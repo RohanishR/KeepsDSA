@@ -139,7 +139,7 @@ export default function ProblemRevisionSection({
   }
 
   return (
-    <div className="h-full overflow-y-auto custom-scrollbar bg-background p-4 sm:p-6 space-y-6">
+    <div className="h-full overflow-y-auto custom-scrollbar bg-background p-4 sm:p-6 space-y-6 font-[family-name:var(--font-inter)]">
       {/* Header & Start Revision CTA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card/80 border border-border/30 rounded-2xl p-4 sm:p-5">
         <div className="space-y-1.5">

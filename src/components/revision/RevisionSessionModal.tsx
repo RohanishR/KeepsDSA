@@ -9,6 +9,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { Panel, Group, Separator } from 'react-resizable-panels';
 import {
   DifficultyBadge,
   RevisionStatusBadge,
@@ -126,6 +127,36 @@ function createIdempotencyKey(problemId: string): string {
   return `${problemId}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// Custom Monaco theme aligned with KeepsDSA's deep navy-slate dark palette
+function defineKeepsDSATheme(monaco: any) {
+  monaco.editor.defineTheme('keepsdsa-dark', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'comment', foreground: '636d83', fontStyle: 'italic' },
+      { token: 'keyword', foreground: '818cf8' },
+      { token: 'string', foreground: '4ade80' },
+      { token: 'number', foreground: 'facc15' },
+      { token: 'type', foreground: '60a5fa' },
+    ],
+    colors: {
+      'editor.background': '#0d0f16',
+      'editor.foreground': '#e7e9ea',
+      'editor.lineHighlightBackground': '#171a24',
+      'editor.selectionBackground': '#4d6dff38',
+      'editorCursor.foreground': '#4d6dff',
+      'editorLineNumber.foreground': '#4b5263',
+      'editorLineNumber.activeForeground': '#8fa4ff',
+      'editorIndentGuide.background': '#1f2333',
+      'editorIndentGuide.activeBackground': '#3b4261',
+      'editorWidget.background': '#12141c',
+      'editorWidget.border': '#242638',
+      'scrollbarSlider.background': '#ffffff14',
+      'scrollbarSlider.hoverBackground': '#ffffff24',
+    },
+  });
+}
+
 const MODE_LABELS: Record<SessionMode, { title: string; icon: string }> = {
   blind: { title: 'Blind Revision', icon: 'visibility_off' },
   quick: { title: 'Quick Recall', icon: 'bolt' },
@@ -135,6 +166,17 @@ const MODE_LABELS: Record<SessionMode, { title: string; icon: string }> = {
   topic: { title: 'Topic Revision', icon: 'category' },
   today: { title: "Today's Revision", icon: 'today' },
 };
+
+const CLEAN_PROSE_CLASSES =
+  'prose prose-invert prose-sm max-w-none font-[family-name:var(--font-inter)] text-[#c9cdd4] ' +
+  'prose-headings:font-heading prose-headings:text-foreground prose-strong:text-foreground ' +
+  'prose-p:leading-relaxed prose-p:my-2.5 ' +
+  'prose-a:text-primary prose-a:no-underline hover:prose-a:underline ' +
+  'prose-pre:bg-[#0d0f16] prose-pre:border prose-pre:border-border/30 prose-pre:rounded-lg prose-pre:font-mono prose-pre:text-[13px] ' +
+  'prose-code:before:content-none prose-code:after:content-none ' +
+  'prose-code:bg-accent prose-code:text-[#ffa116] prose-code:font-mono prose-code:text-[12px] prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:border prose-code:border-border/30 ' +
+  'prose-li:my-1 prose-ul:my-2 prose-ol:my-2 ' +
+  '[&_img]:bg-white [&_img]:rounded-xl [&_img]:p-3 [&_img]:border [&_img]:border-border/30 [&_img]:my-4 [&_img]:shadow-lg [&_img]:max-w-[340px] [&_img]:w-full [&_img]:h-auto';
 
 export default function RevisionSessionModal({
   isOpen,
@@ -151,6 +193,7 @@ export default function RevisionSessionModal({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [sessionDone, setSessionDone] = useState(false);
   const [defaultTimedMins, setDefaultTimedMins] = useState(timedMinutes || 25);
+  const [isMobile, setIsMobile] = useState(false);
 
   // Per-question attempt state
   const [revealed, setRevealed] = useState(false);
@@ -190,6 +233,14 @@ export default function RevisionSessionModal({
   const timeLimitSeconds = isTimedMode ? defaultTimedMins * 60 : null;
   const remainingSeconds = timeLimitSeconds !== null ? Math.max(0, timeLimitSeconds - elapsedSeconds) : null;
   const isTimeUp = timeLimitSeconds !== null && elapsedSeconds >= timeLimitSeconds;
+
+  useEffect(() => {
+    const mql = window.matchMedia('(max-width: 1024px)');
+    setIsMobile(mql.matches);
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    mql.addEventListener('change', handler);
+    return () => mql.removeEventListener('change', handler);
+  }, []);
 
   const resetQuestionState = useCallback(
     (item: SessionItem | null) => {
@@ -391,6 +442,605 @@ export default function RevisionSessionModal({
   const modeMeta = MODE_LABELS[mode] || MODE_LABELS.blind;
   const activeStep = lastResult ? 7 : revealed ? 5 : 3;
 
+  const resizeHandleClass = `bg-transparent hover:bg-primary/20 transition-colors flex items-center justify-center group z-10 relative ${
+    isMobile ? 'h-3 cursor-row-resize my-[-2px]' : 'w-3 cursor-col-resize mx-[-2px]'
+  }`;
+  const resizeHandleIndicatorClass = `bg-border/60 group-hover:bg-primary rounded-full transition-colors ${
+    isMobile ? 'h-1 w-12' : 'w-1 h-12'
+  }`;
+
+  // LEFT PANEL: Problem Statement Card (matches ProblemWorkspace left panel exactly)
+  const leftPanel = currentItem ? (
+    <section className="h-full bg-card/50 backdrop-blur-md rounded-xl border border-border/30 flex flex-col overflow-hidden shadow-[inset_1px_1px_0px_rgba(255,255,255,0.05)]">
+      {/* Problem Header */}
+      <div className="p-4 border-b border-border/20 shrink-0 space-y-2.5 bg-card/40">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <DifficultyBadge difficulty={currentItem.problem.difficulty} />
+            <RevisionStatusBadge status={currentItem.revision.revisionStatus} />
+            {currentItem.revision.revisionCount > 0 && (
+              <span className="px-2 py-0.5 rounded bg-muted border border-border/30 text-[10px] font-mono text-muted-foreground">
+                Attempt #{currentItem.revision.revisionCount + 1}
+              </span>
+            )}
+          </div>
+          {currentItem.problem.leetcodeUrl && (
+            <a
+              href={currentItem.problem.leetcodeUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-muted-foreground hover:text-primary transition-colors shrink-0 bg-accent p-1.5 rounded-md border border-border/30"
+              title="Open on LeetCode"
+            >
+              <span className="material-symbols-outlined text-[16px] block">open_in_new</span>
+            </a>
+          )}
+        </div>
+
+        <h2 className="font-heading text-xl font-bold text-foreground leading-snug tracking-tight">
+          {currentItem.problem.title}
+        </h2>
+
+        {mode !== 'quick' && currentItem.problem.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {currentItem.problem.tags.map((tag) => (
+              <span
+                key={tag}
+                className="px-2 py-0.5 rounded-full font-subheading text-[10px] tracking-wide bg-accent/80 text-muted-foreground border border-border/30"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {mode === 'quick' && !revealed && (
+          <p className="text-[11px] font-[family-name:var(--font-inter)] text-[#facc15] bg-[#3b2d13]/60 border border-[#facc15]/20 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-[14px]">bolt</span>
+            Tags hidden in Quick Recall — identify the pattern first!
+          </p>
+        )}
+      </div>
+
+      {/* Problem Content */}
+      <div className="p-5 overflow-y-auto flex-1 space-y-5 custom-scrollbar">
+        {currentItem.problem.source === 'LeetCode' ? (
+          <div
+            className={CLEAN_PROSE_CLASSES}
+            dangerouslySetInnerHTML={{
+              __html: currentItem.problem.description || 'No problem statement saved.',
+            }}
+          />
+        ) : (
+          <div className="whitespace-pre-wrap font-[family-name:var(--font-inter)] text-sm text-[#c9cdd4] leading-relaxed">
+            {currentItem.problem.description || 'No problem statement saved.'}
+          </div>
+        )}
+
+        {currentItem.problem.examples && (
+          <div className="bg-[#0d0f16] border border-border/30 rounded-xl p-4">
+            <p className="font-subheading text-[11px] uppercase tracking-wider text-foreground font-bold mb-2">
+              Examples
+            </p>
+            <pre className="font-mono text-[13px] text-[#c9cdd4] whitespace-pre-wrap leading-relaxed">
+              {currentItem.problem.examples}
+            </pre>
+          </div>
+        )}
+
+        {currentItem.problem.constraints && (
+          <div className="bg-[#0d0f16] border border-border/30 rounded-xl p-4">
+            <p className="font-subheading text-[11px] uppercase tracking-wider text-foreground font-bold mb-2">
+              Constraints
+            </p>
+            <pre className="font-mono text-[13px] text-[#c9cdd4] whitespace-pre-wrap leading-relaxed">
+              {currentItem.problem.constraints}
+            </pre>
+          </div>
+        )}
+
+        {currentItem.problem.hints && currentItem.problem.hints.length > 0 && (
+          <div className="pt-4 border-t border-border/20 space-y-2">
+            <div className="flex items-center justify-between">
+              <h4 className="font-subheading text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[16px] text-[#facc15]">lightbulb</span>
+                Hints
+              </h4>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                Used: {revealedHints.length}/{currentItem.problem.hints.length}
+              </span>
+            </div>
+            {currentItem.problem.hints.map((hint, idx) => {
+              const shown = revealedHints.includes(idx);
+              return (
+                <div
+                  key={idx}
+                  className="bg-card/80 border border-border/30 rounded-lg overflow-hidden"
+                >
+                  {shown ? (
+                    <div className="p-3">
+                      <span className="font-subheading text-[10px] font-bold uppercase tracking-wider text-[#facc15] block mb-1">
+                        Hint {idx + 1}
+                      </span>
+                      <div
+                        className={`${CLEAN_PROSE_CLASSES} text-xs`}
+                        dangerouslySetInnerHTML={{ __html: hint }}
+                      />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => toggleHint(idx)}
+                      className="no-btn-sweep w-full px-3 py-2.5 text-left font-[family-name:var(--font-inter)] text-xs font-medium text-muted-foreground hover:text-[#facc15] hover:bg-accent/30 flex items-center justify-between transition-colors"
+                    >
+                      <span>Reveal Hint {idx + 1}</span>
+                      <span className="material-symbols-outlined text-[15px]">visibility</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  ) : null;
+
+  // RIGHT PANEL: Workspace Card (matches ProblemWorkspace center panel exactly)
+  const rightPanel = currentItem ? (
+    <section className="h-full bg-card rounded-xl border border-border/30 flex flex-col overflow-hidden shadow-inner">
+      {!revealed ? (
+        <>
+          {/* Tab Bar matching ProblemWorkspace.tsx */}
+          <div className="h-12 bg-muted/90 border-b border-border/20 flex items-center justify-between gap-2 px-2 sm:px-3 shrink-0 select-none overflow-x-auto custom-scrollbar">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setWorkspaceTab('code')}
+                className={`no-btn-sweep px-3 h-[34px] rounded-md font-[family-name:var(--font-inter)] text-[12px] flex items-center gap-1.5 whitespace-nowrap transition-all font-medium border ${
+                  workspaceTab === 'code'
+                    ? 'bg-accent text-foreground border-border/30 shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-card/60 border-transparent'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">code</span>
+                Code
+              </button>
+              <button
+                type="button"
+                onClick={() => setWorkspaceTab('notes')}
+                className={`no-btn-sweep px-3 h-[34px] rounded-md font-[family-name:var(--font-inter)] text-[12px] flex items-center gap-1.5 whitespace-nowrap transition-all font-medium border ${
+                  workspaceTab === 'notes'
+                    ? 'bg-accent text-foreground border-border/30 shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-card/60 border-transparent'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">edit_note</span>
+                {mode === 'quick' ? 'Recall & Notes' : 'Notes & Approach'}
+              </button>
+
+              <div className="hidden xl:block w-px h-5 bg-border/40 mx-1" />
+
+              <span className="hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded bg-[#3b2d13]/70 border border-[#facc15]/20 text-[#facc15] font-subheading text-[10px] uppercase tracking-wider">
+                <span className="material-symbols-outlined text-[13px]">lock</span>
+                Solutions Hidden
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {workspaceTab === 'code' && (
+                <select
+                  value={selectedLang}
+                  onChange={(e) => setSelectedLang(e.target.value)}
+                  className="bg-accent border border-border/30 rounded-md px-2.5 h-[32px] text-foreground font-mono text-xs focus:outline-none focus:border-primary cursor-pointer"
+                >
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {lang}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={handleRevealSolutions}
+                className="no-btn-sweep inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-md bg-primary text-primary-foreground font-[family-name:var(--font-inter)] text-xs font-semibold shadow-[0_0_16px_rgba(77,109,255,0.28)] hover:bg-primary/90 transition-all whitespace-nowrap"
+              >
+                <span className="material-symbols-outlined text-[15px]">visibility</span>
+                Reveal Solution{currentItem.solutions.length !== 1 ? 's' : ''} ({currentItem.solutions.length})
+              </button>
+            </div>
+          </div>
+
+          {/* Editor / Notes Area */}
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#0d0f16]">
+            {workspaceTab === 'code' ? (
+              <div className="flex-1 min-h-[200px] relative">
+                <Editor
+                  height="100%"
+                  language={getMonacoLanguage(selectedLang)}
+                  theme="keepsdsa-dark"
+                  beforeMount={defineKeepsDSATheme}
+                  value={codeDraft}
+                  onChange={(val) => setCodeDraft(val || '')}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 14,
+                    fontFamily: "'JetBrains Mono', var(--font-geist-mono), monospace",
+                    padding: { top: 16, bottom: 16 },
+                    cursorBlinking: 'smooth',
+                    scrollBeyondLastLine: false,
+                    smoothScrolling: true,
+                    renderLineHighlight: 'line',
+                    overviewRulerBorder: false,
+                    hideCursorInOverviewRuler: true,
+                    lineNumbersMinChars: 3,
+                    automaticLayout: true,
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4 font-[family-name:var(--font-inter)]">
+                {mode === 'quick' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-card/60 border border-border/30">
+                    <div>
+                      <label className="block font-subheading text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                        Identified Pattern
+                      </label>
+                      <input
+                        type="text"
+                        value={recalledPattern}
+                        onChange={(e) => setRecalledPattern(e.target.value)}
+                        placeholder="e.g., Binary Search, Tree DFS, DP"
+                        className="w-full bg-background border border-border/30 rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-subheading text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                        Time / Space Complexity
+                      </label>
+                      <input
+                        type="text"
+                        value={recalledComplexity}
+                        onChange={(e) => setRecalledComplexity(e.target.value)}
+                        placeholder="e.g., O(log² N) time, O(log N) space"
+                        className="w-full bg-background border border-border/30 rounded-lg px-3 py-2 text-sm text-foreground font-mono focus:outline-none focus:border-primary"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block font-subheading text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                        Core Approach Recall
+                      </label>
+                      <textarea
+                        value={recalledApproach}
+                        onChange={(e) => setRecalledApproach(e.target.value)}
+                        rows={3}
+                        placeholder="Summarize the key invariant, intuition, or edge cases before revealing..."
+                        className="w-full bg-background border border-border/30 rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary resize-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block font-subheading text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                    Revision Notes & Approach Draft
+                  </label>
+                  <textarea
+                    value={notesDraft}
+                    onChange={(e) => setNotesDraft(e.target.value)}
+                    rows={mode === 'quick' ? 7 : 14}
+                    placeholder="Write your thought process, edge cases, dry run, or pseudocode before checking your saved solution..."
+                    className="w-full bg-card/50 border border-border/30 rounded-xl p-4 text-sm text-foreground font-mono leading-relaxed focus:outline-none focus:border-primary resize-none"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Status Bar matching AddSolutionForm.tsx */}
+          <div className="h-9 border-t border-border/20 bg-muted/70 px-4 flex items-center justify-between text-[11px] font-mono text-muted-foreground shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="inline-flex items-center gap-1 text-[#facc15]/90 xl:hidden">
+                <span className="material-symbols-outlined text-[13px]">lock</span>
+                Hidden
+              </span>
+              <span className="hidden sm:inline truncate">
+                Attempt independently before revealing your saved solutions
+              </span>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <span>{selectedLang}</span>
+              <span className="text-border">|</span>
+              <span>{codeDraft.length} chars</span>
+              <span className="text-border hidden sm:inline">|</span>
+              <span className="hidden sm:inline">Esc to exit</span>
+            </div>
+          </div>
+        </>
+      ) : (
+        /* STEP 5–7: Side-by-Side Comparison + Rating Bar */
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="h-12 px-3 border-b border-border/20 bg-muted/90 flex items-center justify-between gap-2 shrink-0 overflow-x-auto custom-scrollbar">
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#132b1a] border border-[#4ade80]/25 text-[#4ade80] font-subheading text-[10px] font-bold uppercase tracking-wider">
+                <span className="material-symbols-outlined text-[14px]">compare</span>
+                Compare Approaches
+              </span>
+              {currentItem.solutions.length > 1 && (
+                <div className="flex items-center gap-1">
+                  {currentItem.solutions.map((s, idx) => (
+                    <button
+                      key={s._id}
+                      type="button"
+                      onClick={() => setCompareSolutionIdx(idx)}
+                      className={`no-btn-sweep px-2.5 py-1 rounded-md font-[family-name:var(--font-inter)] text-[11px] font-medium border whitespace-nowrap transition-colors ${
+                        compareSolutionIdx === idx
+                          ? 'bg-accent text-foreground border-border/40'
+                          : 'text-muted-foreground border-transparent hover:text-foreground'
+                      }`}
+                    >
+                      {s.isOptimal ? '★ ' : ''}
+                      {s.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {!lastResult && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRevealed(false);
+                  setTimerPaused(false);
+                }}
+                className="no-btn-sweep font-[family-name:var(--font-inter)] text-xs text-muted-foreground hover:text-foreground px-2.5 py-1 rounded-md border border-border/30 bg-card/60 shrink-0"
+              >
+                Back to Attempt
+              </button>
+            )}
+          </div>
+
+          <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-border/20 overflow-y-auto xl:overflow-hidden bg-[#0d0f16]">
+            {/* Your Attempt */}
+            <div className="flex flex-col min-h-[200px] overflow-hidden">
+              <div className="px-4 py-2 bg-card/50 border-b border-border/20 flex items-center justify-between shrink-0">
+                <span className="font-subheading text-[10px] font-bold uppercase tracking-wider text-foreground">
+                  Your Attempt · {selectedLang}
+                </span>
+                <span className="text-[11px] font-mono text-muted-foreground">
+                  {formatDuration(elapsedSeconds)} · {revealedHints.length} hint{revealedHints.length !== 1 ? 's' : ''}
+                </span>
+              </div>
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-3">
+                {(recalledPattern || recalledComplexity || recalledApproach) && (
+                  <div className="bg-card/80 border border-border/30 rounded-lg p-3 space-y-1.5 font-[family-name:var(--font-inter)] text-xs">
+                    {recalledPattern && (
+                      <p>
+                        <span className="text-muted-foreground">Pattern: </span>
+                        <span className="text-foreground font-semibold">{recalledPattern}</span>
+                      </p>
+                    )}
+                    {recalledComplexity && (
+                      <p>
+                        <span className="text-muted-foreground">Complexity: </span>
+                        <span className="text-foreground font-mono">{recalledComplexity}</span>
+                      </p>
+                    )}
+                    {recalledApproach && (
+                      <p className="text-muted-foreground whitespace-pre-wrap">{recalledApproach}</p>
+                    )}
+                  </div>
+                )}
+
+                {codeDraft.trim() ? (
+                  <div className="rounded-lg overflow-hidden border border-border/30 bg-[#12141c]">
+                    <SyntaxHighlighter
+                      language={getMonacoLanguage(selectedLang)}
+                      style={vscDarkPlus as any}
+                      customStyle={{ margin: 0, padding: '1rem', fontSize: '12.5px', background: 'transparent' }}
+                      showLineNumbers
+                    >
+                      {codeDraft}
+                    </SyntaxHighlighter>
+                  </div>
+                ) : (
+                  <div className="py-10 text-center text-xs font-[family-name:var(--font-inter)] text-muted-foreground/70 border border-dashed border-border/30 rounded-lg">
+                    No code written during this attempt.
+                  </div>
+                )}
+
+                {notesDraft.trim() && (
+                  <div className="bg-card/60 border border-border/30 rounded-lg p-3">
+                    <span className="font-subheading text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
+                      Your Notes
+                    </span>
+                    <p className="font-[family-name:var(--font-inter)] text-xs text-foreground whitespace-pre-wrap">
+                      {notesDraft}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Saved Solution */}
+            <div className="flex flex-col min-h-[200px] overflow-hidden">
+              <div className="px-4 py-2 bg-card/50 border-b border-border/20 flex items-center justify-between shrink-0">
+                <span className="font-subheading text-[10px] font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[14px]">star</span>
+                  {optimalSolution ? optimalSolution.title : 'Saved Solution'}
+                </span>
+                {optimalSolution && (
+                  <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
+                    {optimalSolution.timeComplexity && <span>T: {optimalSolution.timeComplexity}</span>}
+                    {optimalSolution.spaceComplexity && <span>S: {optimalSolution.spaceComplexity}</span>}
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
+                {optimalSolution ? (
+                  <>
+                    <div className="rounded-lg overflow-hidden border border-primary/25 bg-[#12141c]">
+                      <SyntaxHighlighter
+                        language={getMonacoLanguage(normalizeLanguage(optimalSolution.language))}
+                        style={vscDarkPlus as any}
+                        customStyle={{ margin: 0, padding: '1rem', fontSize: '12.5px', background: 'transparent' }}
+                        showLineNumbers
+                      >
+                        {optimalSolution.code}
+                      </SyntaxHighlighter>
+                    </div>
+                    {optimalSolution.explanation && (
+                      <div className="bg-card/70 border border-border/30 rounded-lg p-3.5">
+                        <span className="font-subheading text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1.5">
+                          Explanation
+                        </span>
+                        <p className="font-[family-name:var(--font-inter)] text-xs text-[#c9cdd4] whitespace-pre-wrap leading-relaxed">
+                          {optimalSolution.explanation}
+                        </p>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="py-10 text-center text-muted-foreground font-[family-name:var(--font-inter)]">
+                    <span className="material-symbols-outlined text-[36px] opacity-40 mb-2 block">
+                      code_off
+                    </span>
+                    <p className="text-xs">No saved solution for this problem yet.</p>
+                    <Link
+                      href={`/problem/${currentItem.problem.slug}`}
+                      className="inline-block mt-2 text-xs text-primary hover:underline"
+                    >
+                      Add a solution →
+                    </Link>
+                  </div>
+                )}
+
+                {currentItem.noteContent && (
+                  <div className="bg-card/70 border border-border/30 rounded-lg p-4">
+                    <h5 className="font-subheading text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                      Saved Personal Notes
+                    </h5>
+                    <div className={CLEAN_PROSE_CLASSES}>
+                      <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
+                        {currentItem.noteContent}
+                      </ReactMarkdown>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Rating Footer */}
+          <div className="shrink-0 border-t border-border/30 bg-muted/90 px-4 sm:px-5 py-3.5">
+            {submitError && (
+              <div className="mb-3 px-3 py-2 rounded-lg bg-[#3b1313] border border-[#f87171]/30 text-[#f87171] font-[family-name:var(--font-inter)] text-xs flex items-center gap-2">
+                <span className="material-symbols-outlined text-[16px]">error</span>
+                {submitError}
+              </div>
+            )}
+
+            {!lastResult ? (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-[family-name:var(--font-inter)]">
+                  <p className="text-xs sm:text-[13px] font-semibold text-foreground">
+                    Rate your performance to save this attempt and schedule the next review
+                  </p>
+                  <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={solvedFlag ?? false}
+                      onChange={(e) => setSolvedFlag(e.target.checked)}
+                      className="accent-primary rounded"
+                    />
+                    Solved independently
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                  {(
+                    [
+                      {
+                        rating: 'again' as RevisionRating,
+                        className:
+                          'border-[#f87171]/30 bg-[#3b1313]/60 hover:bg-[#3b1313] text-[#f87171]',
+                      },
+                      {
+                        rating: 'hard' as RevisionRating,
+                        className:
+                          'border-[#facc15]/30 bg-[#3b2d13]/60 hover:bg-[#3b2d13] text-[#facc15]',
+                      },
+                      {
+                        rating: 'good' as RevisionRating,
+                        className:
+                          'border-primary/35 bg-primary/10 hover:bg-primary/20 text-primary',
+                      },
+                      {
+                        rating: 'easy' as RevisionRating,
+                        className:
+                          'border-[#4ade80]/30 bg-[#132b1a]/60 hover:bg-[#132b1a] text-[#4ade80]',
+                      },
+                    ] as const
+                  ).map((btn) => {
+                    const meta = RATING_META[btn.rating];
+                    const nextDays = currentItem.revision.nextIntervals[btn.rating];
+                    return (
+                      <button
+                        key={btn.rating}
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => handleSubmitRating(btn.rating)}
+                        className={`no-btn-sweep text-left p-2.5 rounded-lg border transition-all disabled:opacity-50 ${btn.className}`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                          <span className="font-heading text-xs font-bold">{meta.label}</span>
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/25">
+                            {nextDays}d
+                          </span>
+                        </div>
+                        <p className="font-[family-name:var(--font-inter)] text-[10.5px] opacity-85 leading-snug line-clamp-2">
+                          {meta.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-[#132b1a] border border-[#4ade80]/30 flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined text-[#4ade80]">task_alt</span>
+                  </div>
+                  <div className="font-[family-name:var(--font-inter)]">
+                    <p className="text-sm font-bold text-foreground">
+                      Saved as {RATING_META[lastResult.rating].label} · Next review in{' '}
+                      {lastResult.newInterval} day{lastResult.newInterval !== 1 ? 's' : ''}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Scheduled for {formatDateShort(lastResult.nextRevisionDate)} · Time spent{' '}
+                      {formatDuration(lastResult.timeSpentSeconds)}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAdvance}
+                  className="no-btn-sweep inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-primary text-primary-foreground font-[family-name:var(--font-inter)] text-xs font-bold hover:bg-primary/90 shadow-md shadow-primary/25 transition-all shrink-0"
+                >
+                  {currentIndex < items.length - 1 ? 'Next Question' : 'Finish Session'}
+                  <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  ) : null;
+
   return (
     <AnimatePresence>
       <motion.div
@@ -399,69 +1049,82 @@ export default function RevisionSessionModal({
         exit={{ opacity: 0 }}
         className="fixed inset-0 z-[100] bg-background flex flex-col overflow-hidden"
       >
-        {/* Top Distraction-Free Header */}
-        <header className="h-14 shrink-0 border-b border-border/50 bg-card/90 backdrop-blur-xl px-3 sm:px-6 flex items-center justify-between gap-3">
+        {/* Top Navbar matching KeepsDSA Navbar.tsx */}
+        <header className="h-16 shrink-0 border-b border-border/40 bg-background/85 backdrop-blur-xl px-3 sm:px-5 flex items-center justify-between gap-3 shadow-[0_0_20px_rgba(77,109,255,0.06)]">
+          {/* Left: Close + Mode pill + Problem title */}
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={handleClose}
-              className="no-btn-sweep w-9 h-9 rounded-lg flex items-center justify-center border border-border/40 bg-background/60 text-muted-foreground hover:text-foreground hover:border-border transition-colors shrink-0"
+              className="no-btn-sweep w-9 h-9 rounded-lg flex items-center justify-center border border-border/40 bg-card/80 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors shrink-0"
               title="Exit Revision Session (Esc)"
             >
-              <span className="material-symbols-outlined text-[18px]">close</span>
+              <span className="material-symbols-outlined text-[18px]">arrow_back</span>
             </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/15 text-primary border border-primary/25 text-[10px] font-bold uppercase tracking-wider shrink-0">
-                  <span className="material-symbols-outlined text-[13px]">{modeMeta.icon}</span>
-                  {mode === 'topic' && topic ? topic : modeMeta.title}
-                </span>
-                {items.length > 1 && !sessionDone && (
-                  <span className="text-xs font-mono text-muted-foreground shrink-0">
-                    {currentIndex + 1} / {items.length}
-                  </span>
-                )}
-              </div>
+
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/15 text-primary border border-primary/25 font-subheading text-[10px] font-bold uppercase tracking-wider shrink-0">
+                <span className="material-symbols-outlined text-[14px]">{modeMeta.icon}</span>
+                {mode === 'topic' && topic ? topic : modeMeta.title}
+              </span>
               {currentItem && !sessionDone && (
-                <p className="text-xs sm:text-sm font-semibold text-foreground truncate mt-0.5">
+                <span className="hidden sm:inline font-heading text-sm font-bold text-foreground truncate">
                   {currentItem.problem.title}
-                </p>
+                </span>
+              )}
+              {items.length > 1 && !sessionDone && (
+                <span className="px-2 py-0.5 rounded bg-muted border border-border/30 text-[11px] font-mono text-muted-foreground shrink-0">
+                  {currentIndex + 1}/{items.length}
+                </span>
               )}
             </div>
           </div>
 
-          {/* Step progress indicator (desktop) */}
+          {/* Center: Stepper Pill */}
           {currentItem && !sessionDone && (
-            <div className="hidden lg:flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
+            <div className="hidden lg:flex items-center gap-2 bg-card/70 border border-border/30 rounded-lg px-2 py-1">
               {[
-                { label: 'Attempt', step: 3 },
-                { label: 'Compare', step: 5 },
-                { label: 'Rate', step: 7 },
-              ].map((s, idx) => (
-                <React.Fragment key={s.label}>
-                  {idx > 0 && <span className="w-5 h-px bg-border" />}
-                  <span
-                    className={`px-2 py-0.5 rounded-full border ${
-                      activeStep >= s.step
-                        ? 'bg-primary/15 text-primary border-primary/30'
-                        : 'text-muted-foreground border-border/30'
-                    }`}
-                  >
-                    {s.label}
-                  </span>
-                </React.Fragment>
-              ))}
+                { label: 'Attempt', step: 3, num: 1 },
+                { label: 'Compare', step: 5, num: 2 },
+                { label: 'Rate', step: 7, num: 3 },
+              ].map((s, idx) => {
+                const active = activeStep >= s.step;
+                const current = activeStep === s.step;
+                return (
+                  <React.Fragment key={s.label}>
+                    {idx > 0 && <span className={`w-4 h-px ${active ? 'bg-primary/60' : 'bg-border/50'}`} />}
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-subheading text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                        current
+                          ? 'bg-primary/15 text-primary border border-primary/30'
+                          : active
+                            ? 'text-foreground'
+                            : 'text-muted-foreground'
+                      }`}
+                    >
+                      <span
+                        className={`w-4 h-4 rounded-full text-[9px] font-mono flex items-center justify-center ${
+                          active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        {s.num}
+                      </span>
+                      {s.label}
+                    </span>
+                  </React.Fragment>
+                );
+              })}
             </div>
           )}
 
-          {/* Timer Controls */}
+          {/* Right: Timer Controls */}
           {currentItem && !sessionDone && (
             <div className="flex items-center gap-2 shrink-0">
               {isTimedMode && !lastResult && (
                 <select
                   value={defaultTimedMins}
                   onChange={(e) => setDefaultTimedMins(Number(e.target.value))}
-                  className="hidden sm:block bg-background border border-border/40 rounded-lg px-2 py-1 text-[11px] font-mono text-foreground focus:outline-none focus:border-primary"
+                  className="hidden sm:block bg-card border border-border/40 rounded-lg px-2.5 h-9 text-[11px] font-mono text-foreground focus:outline-none focus:border-primary"
                   aria-label="Time limit in minutes"
                 >
                   {[10, 15, 20, 25, 30, 45, 60].map((m) => (
@@ -472,15 +1135,15 @@ export default function RevisionSessionModal({
                 </select>
               )}
               <div
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-mono text-xs sm:text-sm font-bold ${
+                className={`h-9 flex items-center gap-1.5 px-3 rounded-lg border font-mono text-xs sm:text-sm font-bold ${
                   isTimeUp
-                    ? 'bg-rose-500/15 text-rose-400 border-rose-500/40 animate-pulse'
+                    ? 'bg-[#3b1313] text-[#f87171] border-[#f87171]/40 animate-pulse'
                     : remainingSeconds !== null && remainingSeconds < 120
-                      ? 'bg-amber-500/15 text-amber-400 border-amber-500/40'
-                      : 'bg-background/80 text-foreground border-border/40'
+                      ? 'bg-[#3b2d13] text-[#facc15] border-[#facc15]/40'
+                      : 'bg-card text-foreground border-border/40'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">
+                <span className="material-symbols-outlined text-[16px] text-primary">
                   {isTimedMode ? 'timer' : 'schedule'}
                 </span>
                 {isTimedMode && remainingSeconds !== null
@@ -491,10 +1154,10 @@ export default function RevisionSessionModal({
                 <button
                   type="button"
                   onClick={() => setTimerPaused((p) => !p)}
-                  className="no-btn-sweep w-8 h-8 rounded-lg border border-border/40 bg-background/60 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors"
+                  className="no-btn-sweep w-9 h-9 rounded-lg border border-border/40 bg-card flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
                   title={timerPaused ? 'Resume Timer' : 'Pause Timer'}
                 >
-                  <span className="material-symbols-outlined text-[16px]">
+                  <span className="material-symbols-outlined text-[18px]">
                     {timerPaused ? 'play_arrow' : 'pause'}
                   </span>
                 </button>
@@ -506,51 +1169,51 @@ export default function RevisionSessionModal({
         {/* Session Body */}
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
           {loading ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted-foreground font-[family-name:var(--font-inter)]">
               <span className="material-symbols-outlined text-[36px] text-primary animate-spin">
                 progress_activity
               </span>
               <p className="text-sm">Preparing your distraction-free revision session...</p>
             </div>
           ) : error ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-              <span className="material-symbols-outlined text-[48px] text-rose-400 mb-3">error</span>
-              <h3 className="text-lg font-bold text-foreground mb-1">Could not start session</h3>
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center font-[family-name:var(--font-inter)]">
+              <span className="material-symbols-outlined text-[48px] text-[#f87171] mb-3">error</span>
+              <h3 className="font-heading text-lg font-bold text-foreground mb-1">Could not start session</h3>
               <p className="text-sm text-muted-foreground mb-5 max-w-md">{error}</p>
               <button
                 type="button"
                 onClick={handleClose}
-                className="no-btn-sweep px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity"
+                className="no-btn-sweep px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors"
               >
                 Close
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center font-[family-name:var(--font-inter)]">
               <span className="material-symbols-outlined text-[56px] text-primary/70 mb-4">
                 workspace_premium
               </span>
-              <h3 className="text-2xl font-bold text-foreground mb-2">Nothing to revise here!</h3>
+              <h3 className="font-heading text-2xl font-bold text-foreground mb-2">Nothing to revise here!</h3>
               <p className="text-sm text-muted-foreground max-w-md mb-6">
                 No questions matched this revision mode. Import or add a question first, or pick another mode.
               </p>
               <button
                 type="button"
                 onClick={handleClose}
-                className="no-btn-sweep px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity"
+                className="no-btn-sweep px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors"
               >
                 Back to Revision Center
               </button>
             </div>
           ) : sessionDone ? (
-            <div className="flex-1 overflow-y-auto flex items-center justify-center p-6">
+            <div className="flex-1 overflow-y-auto flex items-center justify-center p-6 font-[family-name:var(--font-inter)]">
               <motion.div
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="w-full max-w-xl bg-card border border-border/50 rounded-2xl p-8 text-center shadow-2xl"
+                className="w-full max-w-xl glass-panel border border-border/40 rounded-2xl p-8 text-center shadow-2xl"
               >
-                <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto mb-5">
-                  <span className="material-symbols-outlined text-[36px] text-emerald-400">
+                <div className="w-16 h-16 rounded-2xl bg-[#132b1a] border border-[#4ade80]/30 flex items-center justify-center mx-auto mb-5">
+                  <span className="material-symbols-outlined text-[36px] text-[#4ade80]">
                     celebration
                   </span>
                 </div>
@@ -574,14 +1237,14 @@ export default function RevisionSessionModal({
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border shrink-0 ${
+                        className={`px-2 py-0.5 rounded font-subheading text-[10px] font-bold uppercase tracking-wider border shrink-0 ${
                           r.rating === 'again'
-                            ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                            ? 'bg-[#3b1313] text-[#f87171] border-[#f87171]/30'
                             : r.rating === 'hard'
-                              ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                              ? 'bg-[#3b2d13] text-[#facc15] border-[#facc15]/30'
                               : r.rating === 'good'
-                                ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
-                                : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                ? 'bg-primary/15 text-primary border-primary/30'
+                                : 'bg-[#132b1a] text-[#4ade80] border-[#4ade80]/30'
                         }`}
                       >
                         {RATING_META[r.rating].label}
@@ -593,601 +1256,32 @@ export default function RevisionSessionModal({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="no-btn-sweep px-6 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity"
+                  className="no-btn-sweep px-6 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 shadow-md shadow-primary/25 transition-all"
                 >
                   Done
                 </button>
               </motion.div>
             </div>
           ) : currentItem ? (
-            <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-              {/* LEFT PANE: Step 1 — Problem Statement, Examples, Constraints, Hints */}
-              <aside className="w-full lg:w-[38%] xl:w-[36%] max-h-[38vh] lg:max-h-none border-b lg:border-b-0 lg:border-r border-border/50 flex flex-col min-h-0 bg-card/30">
-                <div className="p-4 sm:p-5 overflow-y-auto custom-scrollbar flex-1 space-y-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-2">
-                      <DifficultyBadge difficulty={currentItem.problem.difficulty} />
-                      <RevisionStatusBadge status={currentItem.revision.revisionStatus} />
-                      {currentItem.revision.revisionCount > 0 && (
-                        <span className="text-[11px] font-mono text-muted-foreground">
-                          Attempt #{currentItem.revision.revisionCount + 1}
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="text-xl font-bold font-heading text-foreground leading-snug">
-                      {currentItem.problem.title}
-                    </h2>
-                    {mode !== 'quick' && currentItem.problem.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-2.5">
-                        {currentItem.problem.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-accent text-muted-foreground border border-border/30"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {mode === 'quick' && !revealed && (
-                      <p className="mt-2 text-xs text-amber-400/90 flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-[15px]">bolt</span>
-                        Tags hidden in Quick Recall mode — try to identify the pattern first!
-                      </p>
-                    )}
-                  </div>
+            /* Floating Resizable Panels matching ProblemWorkspace.tsx */
+            <div className="flex-1 min-h-0 p-2 sm:p-3 overflow-hidden">
+              <Group
+                orientation={isMobile ? 'vertical' : 'horizontal'}
+                id="revision-session-group"
+                className="w-full h-full"
+              >
+                <Panel defaultSize={isMobile ? 38 : 36} minSize={22} className="flex flex-col h-full min-h-0">
+                  {leftPanel}
+                </Panel>
 
-                  {/* Description */}
-                  <div className="text-sm text-muted-foreground leading-relaxed">
-                    {currentItem.problem.source === 'LeetCode' ? (
-                      <div
-                        className="prose prose-invert prose-sm max-w-none prose-p:leading-relaxed prose-pre:bg-card prose-pre:border prose-pre:border-border/30 prose-code:text-amber-400 prose-a:text-primary"
-                        dangerouslySetInnerHTML={{
-                          __html: currentItem.problem.description || 'No problem statement saved.',
-                        }}
-                      />
-                    ) : (
-                      <div className="whitespace-pre-wrap">
-                        {currentItem.problem.description || 'No problem statement saved.'}
-                      </div>
-                    )}
-                  </div>
+                <Separator className={resizeHandleClass}>
+                  <div className={resizeHandleIndicatorClass} />
+                </Separator>
 
-                  {/* Examples */}
-                  {currentItem.problem.examples && (
-                    <div className="bg-card/80 border border-border/30 rounded-xl p-3.5">
-                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-1.5">
-                        Examples
-                      </h4>
-                      <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap">
-                        {currentItem.problem.examples}
-                      </pre>
-                    </div>
-                  )}
-
-                  {/* Constraints */}
-                  {currentItem.problem.constraints && (
-                    <div className="bg-card/80 border border-border/30 rounded-xl p-3.5">
-                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-1.5">
-                        Constraints
-                      </h4>
-                      <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap">
-                        {currentItem.problem.constraints}
-                      </pre>
-                    </div>
-                  )}
-
-                  {/* Hints (Tracked as hintsUsed) */}
-                  {currentItem.problem.hints && currentItem.problem.hints.length > 0 && (
-                    <div className="pt-3 border-t border-border/30 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-[16px] text-amber-400">
-                            lightbulb
-                          </span>
-                          Hints
-                        </h4>
-                        <span className="text-[10px] font-mono text-muted-foreground">
-                          Used: {revealedHints.length} / {currentItem.problem.hints.length}
-                        </span>
-                      </div>
-                      {currentItem.problem.hints.map((hint, idx) => {
-                        const shown = revealedHints.includes(idx);
-                        return (
-                          <div
-                            key={idx}
-                            className="bg-card/70 border border-border/30 rounded-lg overflow-hidden"
-                          >
-                            {shown ? (
-                              <div className="p-3">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block mb-1">
-                                  Hint {idx + 1}
-                                </span>
-                                <div
-                                  className="text-xs text-muted-foreground prose prose-invert prose-sm max-w-none"
-                                  dangerouslySetInnerHTML={{ __html: hint }}
-                                />
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => toggleHint(idx)}
-                                className="no-btn-sweep w-full px-3 py-2 text-left text-xs font-medium text-muted-foreground hover:text-amber-400 flex items-center justify-between transition-colors"
-                              >
-                                <span>Reveal Hint {idx + 1}</span>
-                                <span className="material-symbols-outlined text-[15px]">
-                                  visibility
-                                </span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {currentItem.problem.leetcodeUrl && (
-                    <a
-                      href={currentItem.problem.leetcodeUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline pt-1"
-                    >
-                      <span className="material-symbols-outlined text-[14px]">open_in_new</span>
-                      Open on LeetCode
-                    </a>
-                  )}
-                </div>
-              </aside>
-
-              {/* RIGHT PANE: Steps 2–7 — Attempt, Reveal, Compare, Rate & Save */}
-              <main className="flex-1 min-h-0 flex flex-col overflow-hidden bg-background">
-                {/* Step 2 / 3 / 4 Controls */}
-                {!revealed ? (
-                  <>
-                    {/* Blind Lock Notice + Tab Switcher */}
-                    <div className="px-4 py-2.5 border-b border-border/40 bg-card/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[11px] font-semibold">
-                          <span className="material-symbols-outlined text-[14px]">lock</span>
-                          Saved solutions hidden
-                        </span>
-                        <div className="flex bg-background border border-border/40 rounded-lg p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => setWorkspaceTab('code')}
-                            className={`no-btn-sweep px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                              workspaceTab === 'code'
-                                ? 'bg-primary/15 text-primary'
-                                : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                          >
-                            Code
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setWorkspaceTab('notes')}
-                            className={`no-btn-sweep px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                              workspaceTab === 'notes'
-                                ? 'bg-primary/15 text-primary'
-                                : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                          >
-                            {mode === 'quick' ? 'Recall & Notes' : 'Notes & Approach'}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {workspaceTab === 'code' && (
-                          <select
-                            value={selectedLang}
-                            onChange={(e) => setSelectedLang(e.target.value)}
-                            className="bg-background border border-border/40 rounded-lg px-2.5 py-1 text-xs text-foreground focus:outline-none focus:border-primary"
-                          >
-                            {LANGUAGES.map((lang) => (
-                              <option key={lang} value={lang}>
-                                {lang}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <button
-                          type="button"
-                          onClick={handleRevealSolutions}
-                          className="no-btn-sweep inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition-opacity shadow-sm"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">visibility</span>
-                          Reveal Saved Solutions ({currentItem.solutions.length})
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Attempt Workspace */}
-                    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                      {workspaceTab === 'code' ? (
-                        <div className="flex-1 min-h-[200px] relative">
-                          <Editor
-                            height="100%"
-                            language={getMonacoLanguage(selectedLang)}
-                            theme="vs-dark"
-                            value={codeDraft}
-                            onChange={(val) => setCodeDraft(val || '')}
-                            options={{
-                              minimap: { enabled: false },
-                              fontSize: 14,
-                              fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-                              padding: { top: 16, bottom: 16 },
-                              scrollBeyondLastLine: false,
-                              smoothScrolling: true,
-                              automaticLayout: true,
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-4">
-                          {mode === 'quick' && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-card/60 border border-border/30">
-                              <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                                  Identified Pattern
-                                </label>
-                                <input
-                                  type="text"
-                                  value={recalledPattern}
-                                  onChange={(e) => setRecalledPattern(e.target.value)}
-                                  placeholder="e.g., Sliding Window, Monotonic Stack, DP"
-                                  className="w-full bg-background border border-border/40 rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                                  Time / Space Complexity
-                                </label>
-                                <input
-                                  type="text"
-                                  value={recalledComplexity}
-                                  onChange={(e) => setRecalledComplexity(e.target.value)}
-                                  placeholder="e.g., O(N) time, O(1) space"
-                                  className="w-full bg-background border border-border/40 rounded-lg px-3 py-2 text-sm text-foreground font-mono focus:outline-none focus:border-primary"
-                                />
-                              </div>
-                              <div className="sm:col-span-2">
-                                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                                  Core Approach Recall
-                                </label>
-                                <textarea
-                                  value={recalledApproach}
-                                  onChange={(e) => setRecalledApproach(e.target.value)}
-                                  rows={3}
-                                  placeholder="Summarize the key invariant, state transition, or edge cases before revealing..."
-                                  className="w-full bg-background border border-border/40 rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary resize-none"
-                                />
-                              </div>
-                            </div>
-                          )}
-
-                          <div>
-                            <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                              Revision Notes & Approach Draft
-                            </label>
-                            <textarea
-                              value={notesDraft}
-                              onChange={(e) => setNotesDraft(e.target.value)}
-                              rows={mode === 'quick' ? 6 : 12}
-                              placeholder="Write your thought process, edge cases, dry run, or pseudocode before checking your saved solution..."
-                              className="w-full bg-card/50 border border-border/40 rounded-xl p-4 text-sm text-foreground font-mono focus:outline-none focus:border-primary resize-none"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  /* STEP 5, 6, 7: Side-by-Side Comparison + Rating Bar */
-                  <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                    {/* Comparison Header */}
-                    <div className="px-4 py-2.5 border-b border-border/40 bg-card/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[11px] font-semibold">
-                          <span className="material-symbols-outlined text-[14px]">compare</span>
-                          Compare with saved solution
-                        </span>
-                        {currentItem.solutions.length > 1 && (
-                          <div className="flex items-center gap-1 overflow-x-auto max-w-[300px]">
-                            {currentItem.solutions.map((s, idx) => (
-                              <button
-                                key={s._id}
-                                type="button"
-                                onClick={() => setCompareSolutionIdx(idx)}
-                                className={`no-btn-sweep px-2.5 py-1 rounded-md text-[11px] font-medium border whitespace-nowrap transition-colors ${
-                                  compareSolutionIdx === idx
-                                    ? 'bg-primary/15 text-primary border-primary/30'
-                                    : 'text-muted-foreground border-border/30 hover:text-foreground'
-                                }`}
-                              >
-                                {s.isOptimal ? '★ ' : ''}
-                                {s.title}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {mode === 'quick' && currentItem.problem.tags.length > 0 && (
-                          <div className="hidden xl:flex items-center gap-1">
-                            {currentItem.problem.tags.slice(0, 3).map((tag) => (
-                              <span
-                                key={tag}
-                                className="px-2 py-0.5 rounded bg-accent text-[10px] font-medium text-foreground border border-border/30"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        {!lastResult && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRevealed(false);
-                              setTimerPaused(false);
-                            }}
-                            className="no-btn-sweep text-xs text-muted-foreground hover:text-foreground px-2.5 py-1 rounded-md border border-border/30"
-                          >
-                            Back to Attempt
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Side-by-Side Comparison Grid */}
-                    <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-border/40 overflow-y-auto xl:overflow-hidden">
-                      {/* Your New Attempt */}
-                      <div className="flex flex-col min-h-[200px] overflow-hidden">
-                        <div className="px-4 py-2 bg-card/40 border-b border-border/30 flex items-center justify-between shrink-0">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
-                            Your New Attempt ({selectedLang})
-                          </span>
-                          <span className="text-[11px] font-mono text-muted-foreground">
-                            {formatDuration(elapsedSeconds)} · {revealedHints.length} hint{revealedHints.length !== 1 ? 's' : ''}
-                          </span>
-                        </div>
-                        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-3 bg-[#0d1117]/60">
-                          {(recalledPattern || recalledComplexity || recalledApproach) && (
-                            <div className="bg-card/80 border border-border/30 rounded-lg p-3 space-y-1.5 text-xs">
-                              {recalledPattern && (
-                                <p>
-                                  <span className="text-muted-foreground">Pattern: </span>
-                                  <span className="text-foreground font-semibold">{recalledPattern}</span>
-                                </p>
-                              )}
-                              {recalledComplexity && (
-                                <p>
-                                  <span className="text-muted-foreground">Complexity: </span>
-                                  <span className="text-foreground font-mono">{recalledComplexity}</span>
-                                </p>
-                              )}
-                              {recalledApproach && (
-                                <p className="text-muted-foreground whitespace-pre-wrap">{recalledApproach}</p>
-                              )}
-                            </div>
-                          )}
-
-                          {codeDraft.trim() ? (
-                            <div className="rounded-lg overflow-hidden border border-border/30 bg-[#1e1e1e]">
-                              <SyntaxHighlighter
-                                language={getMonacoLanguage(selectedLang)}
-                                style={vscDarkPlus as any}
-                                customStyle={{ margin: 0, padding: '1rem', fontSize: '12.5px', background: 'transparent' }}
-                                showLineNumbers
-                              >
-                                {codeDraft}
-                              </SyntaxHighlighter>
-                            </div>
-                          ) : (
-                            <p className="text-xs italic text-muted-foreground">
-                              No code written during this attempt.
-                            </p>
-                          )}
-
-                          {notesDraft.trim() && (
-                            <div className="bg-card/60 border border-border/30 rounded-lg p-3">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
-                                Your Notes
-                              </span>
-                              <p className="text-xs text-foreground whitespace-pre-wrap">{notesDraft}</p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Saved Optimal Solution & Notes */}
-                      <div className="flex flex-col min-h-[200px] overflow-hidden">
-                        <div className="px-4 py-2 bg-card/40 border-b border-border/30 flex items-center justify-between shrink-0">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-[14px]">star</span>
-                            {optimalSolution ? optimalSolution.title : 'Saved Solution'}
-                          </span>
-                          {optimalSolution && (
-                            <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
-                              {optimalSolution.timeComplexity && (
-                                <span>T: {optimalSolution.timeComplexity}</span>
-                              )}
-                              {optimalSolution.spaceComplexity && (
-                                <span>S: {optimalSolution.spaceComplexity}</span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4 bg-[#0d1117]/60">
-                          {optimalSolution ? (
-                            <>
-                              <div className="rounded-lg overflow-hidden border border-primary/20 bg-[#1e1e1e]">
-                                <SyntaxHighlighter
-                                  language={getMonacoLanguage(normalizeLanguage(optimalSolution.language))}
-                                  style={vscDarkPlus as any}
-                                  customStyle={{ margin: 0, padding: '1rem', fontSize: '12.5px', background: 'transparent' }}
-                                  showLineNumbers
-                                >
-                                  {optimalSolution.code}
-                                </SyntaxHighlighter>
-                              </div>
-                              {optimalSolution.explanation && (
-                                <div className="bg-card/70 border border-border/30 rounded-lg p-3.5">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1.5">
-                                    Explanation
-                                  </span>
-                                  <p className="text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed">
-                                    {optimalSolution.explanation}
-                                  </p>
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <div className="py-10 text-center text-muted-foreground">
-                              <span className="material-symbols-outlined text-[36px] opacity-40 mb-2 block">
-                                code_off
-                              </span>
-                              <p className="text-xs">No saved solution for this problem yet.</p>
-                              <Link
-                                href={`/problem/${currentItem.problem.slug}`}
-                                className="inline-block mt-2 text-xs text-primary hover:underline"
-                              >
-                                Add a solution →
-                              </Link>
-                            </div>
-                          )}
-
-                          {currentItem.noteContent && (
-                            <div className="bg-card/70 border border-border/30 rounded-lg p-3.5 prose prose-invert prose-sm max-w-none">
-                              <h5 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0 mb-2">
-                                Saved Personal Notes
-                              </h5>
-                              <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
-                                {currentItem.noteContent}
-                              </ReactMarkdown>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Step 6 & 7: Rating / Confirmation Footer */}
-                    <div className="shrink-0 border-t border-border/50 bg-card/95 backdrop-blur-xl px-4 sm:px-6 py-4">
-                      {submitError && (
-                        <div className="mb-3 px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
-                          <span className="material-symbols-outlined text-[16px]">error</span>
-                          {submitError}
-                        </div>
-                      )}
-
-                      {!lastResult ? (
-                        <div className="space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-xs sm:text-sm font-semibold text-foreground">
-                              How did you perform? Rating saves this attempt and schedules your next review.
-                            </p>
-                            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={solvedFlag ?? false}
-                                onChange={(e) => setSolvedFlag(e.target.checked)}
-                                className="accent-primary rounded"
-                              />
-                              Mark as solved independently
-                            </label>
-                          </div>
-
-                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-                            {(
-                              [
-                                {
-                                  rating: 'again' as RevisionRating,
-                                  className:
-                                    'border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400',
-                                  keyHint: '1',
-                                },
-                                {
-                                  rating: 'hard' as RevisionRating,
-                                  className:
-                                    'border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400',
-                                  keyHint: '2',
-                                },
-                                {
-                                  rating: 'good' as RevisionRating,
-                                  className:
-                                    'border-blue-500/35 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400',
-                                  keyHint: '3',
-                                },
-                                {
-                                  rating: 'easy' as RevisionRating,
-                                  className:
-                                    'border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400',
-                                  keyHint: '4',
-                                },
-                              ] as const
-                            ).map((btn) => {
-                              const meta = RATING_META[btn.rating];
-                              const nextDays = currentItem.revision.nextIntervals[btn.rating];
-                              return (
-                                <button
-                                  key={btn.rating}
-                                  type="button"
-                                  disabled={isSubmitting}
-                                  onClick={() => handleSubmitRating(btn.rating)}
-                                  className={`no-btn-sweep text-left p-3 rounded-xl border transition-all disabled:opacity-50 ${btn.className}`}
-                                >
-                                  <div className="flex items-center justify-between gap-2 mb-1">
-                                    <span className="text-sm font-bold">{meta.label}</span>
-                                    <span className="text-[11px] font-mono font-bold opacity-90">
-                                      {nextDays}d
-                                    </span>
-                                  </div>
-                                  <p className="text-[11px] opacity-80 leading-snug line-clamp-2">
-                                    {meta.description}
-                                  </p>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                              <span className="material-symbols-outlined text-emerald-400">
-                                task_alt
-                              </span>
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-foreground">
-                                Saved as {RATING_META[lastResult.rating].label} · Next review in{' '}
-                                {lastResult.newInterval} day{lastResult.newInterval !== 1 ? 's' : ''}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                Scheduled for {formatDateShort(lastResult.nextRevisionDate)} · Time spent{' '}
-                                {formatDuration(lastResult.timeSpentSeconds)}
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={handleAdvance}
-                            className="no-btn-sweep inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity shrink-0"
-                          >
-                            {currentIndex < items.length - 1 ? 'Next Question' : 'Finish Session'}
-                            <span className="material-symbols-outlined text-[18px]">
-                              arrow_forward
-                            </span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </main>
+                <Panel defaultSize={isMobile ? 62 : 64} minSize={32} className="flex flex-col h-full min-h-0">
+                  {rightPanel}
+                </Panel>
+              </Group>
             </div>
           ) : null}
         </div>

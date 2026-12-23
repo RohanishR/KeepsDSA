@@ -254,7 +254,7 @@ export default function RevisionCenterClient() {
   const goalPct = summary ? Math.min(100, Math.round((summary.completedTodayCount / Math.max(1, dailyGoal)) * 100)) : 0;
 
   return (
-    <div className="pb-16 max-w-[1400px] mx-auto space-y-6">
+    <div className="pb-16 max-w-[1400px] mx-auto space-y-6 font-[family-name:var(--font-inter)]">
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>

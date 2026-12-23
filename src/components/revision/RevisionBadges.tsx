@@ -53,13 +53,13 @@ export function formatDateShort(dateStr: string | null | undefined, tz?: string)
 export function DifficultyBadge({ difficulty }: { difficulty: string }) {
   const classes =
     difficulty === 'Easy'
-      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
+      ? 'bg-[#132b1a] text-[#4ade80] border-[#4ade80]/20'
       : difficulty === 'Medium'
-        ? 'bg-amber-500/15 text-amber-400 border-amber-500/25'
-        : 'bg-rose-500/15 text-rose-400 border-rose-500/25';
+        ? 'bg-[#3b2d13] text-[#facc15] border-[#facc15]/20'
+        : 'bg-[#3b1313] text-[#f87171] border-[#f87171]/20';
 
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${classes}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded font-subheading text-[10px] font-bold uppercase tracking-wider border ${classes}`}>
       {difficulty}
     </span>
   );
@@ -68,32 +68,32 @@ export function DifficultyBadge({ difficulty }: { difficulty: string }) {
 const STATUS_STYLES: Record<DerivedRevisionStatus, { label: string; className: string; icon: string }> = {
   overdue: {
     label: 'Overdue',
-    className: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+    className: 'bg-[#3b1313] text-[#f87171] border-[#f87171]/25',
     icon: 'priority_high',
   },
   due: {
     label: 'Due Today',
-    className: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+    className: 'bg-[#3b2d13] text-[#facc15] border-[#facc15]/25',
     icon: 'today',
   },
   new: {
     label: 'New',
-    className: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+    className: 'bg-primary/15 text-primary border-primary/25',
     icon: 'fiber_new',
   },
   completed: {
     label: 'Completed',
-    className: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+    className: 'bg-[#132b1a] text-[#4ade80] border-[#4ade80]/25',
     icon: 'check_circle',
   },
   upcoming: {
     label: 'Upcoming',
-    className: 'bg-primary/15 text-primary border-primary/30',
+    className: 'bg-accent text-accent-foreground border-border/30',
     icon: 'event',
   },
   mastered: {
     label: 'Mastered',
-    className: 'bg-violet-500/15 text-violet-400 border-violet-500/30',
+    className: 'bg-violet-500/15 text-violet-300 border-violet-500/25',
     icon: 'verified',
   },
 };
@@ -101,7 +101,7 @@ const STATUS_STYLES: Record<DerivedRevisionStatus, { label: string; className: s
 export function RevisionStatusBadge({ status }: { status: DerivedRevisionStatus }) {
   const cfg = STATUS_STYLES[status] || STATUS_STYLES.new;
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap ${cfg.className}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-subheading text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap ${cfg.className}`}>
       <span className="material-symbols-outlined text-[12px] leading-none">{cfg.icon}</span>
       {cfg.label}
     </span>
@@ -109,19 +109,19 @@ export function RevisionStatusBadge({ status }: { status: DerivedRevisionStatus 
 }
 
 const RATING_STYLES: Record<RevisionRating, { label: string; className: string }> = {
-  again: { label: 'Again', className: 'bg-rose-500/15 text-rose-400 border-rose-500/30' },
-  hard: { label: 'Hard', className: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-  good: { label: 'Good', className: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
-  easy: { label: 'Easy', className: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
+  again: { label: 'Again', className: 'bg-[#3b1313] text-[#f87171] border-[#f87171]/25' },
+  hard: { label: 'Hard', className: 'bg-[#3b2d13] text-[#facc15] border-[#facc15]/25' },
+  good: { label: 'Good', className: 'bg-primary/15 text-primary border-primary/30' },
+  easy: { label: 'Easy', className: 'bg-[#132b1a] text-[#4ade80] border-[#4ade80]/25' },
 };
 
 export function RatingBadge({ rating }: { rating: RevisionRating | null | undefined }) {
   if (!rating || !RATING_STYLES[rating]) {
-    return <span className="text-[11px] text-muted-foreground">Unrated</span>;
+    return <span className="text-[11px] text-muted-foreground font-subheading">Unrated</span>;
   }
   const cfg = RATING_STYLES[rating];
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${cfg.className}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded font-subheading text-[10px] font-bold uppercase tracking-wider border ${cfg.className}`}>
       {cfg.label}
     </span>
   );
