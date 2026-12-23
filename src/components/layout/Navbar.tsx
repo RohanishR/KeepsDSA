@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import ExtensionTooltip from './ExtensionTooltip';
+import RevisionRemindersBell from '@/components/revision/RevisionRemindersBell';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
@@ -43,6 +44,8 @@ export default function Navbar({ onToggleSidebar, isSidebarOpen = true }: Navbar
         <div className="hidden lg:flex items-center gap-2">
           <ExtensionTooltip />
         </div>
+
+        {session?.user && <RevisionRemindersBell />}
         
         {session?.user ? (
           <div className="relative">

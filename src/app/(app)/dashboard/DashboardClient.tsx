@@ -5,6 +5,7 @@ import { motion, Variants, useMotionValue, useTransform, animate } from 'framer-
 import Link from 'next/link';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import ActivityHeatmap from '@/components/dashboard/ActivityHeatmap';
+import DashboardRevisionWidget from '@/components/dashboard/DashboardRevisionWidget';
 import { formatDistanceToNow } from 'date-fns';
 import ExploreButton from '@/components/ui/ExploreButton';
 
@@ -19,6 +20,16 @@ interface DashboardClientProps {
     difficultyData: { name: string; value: number; fill: string }[];
     topicData: { topic: string; count: number }[];
     activityFeed: any[];
+    revisionSummary?: {
+      dueTodayCount: number;
+      overdueCount: number;
+      actionableTodayCount: number;
+      completedTodayCount: number;
+      upcomingCount: number;
+      weakQuestionsCount: number;
+      currentStreak: number;
+      retentionScore: number;
+    };
   }
 }
 
@@ -64,7 +75,7 @@ function getGreeting() {
 }
 
 export default function DashboardClient({ initialData }: DashboardClientProps) {
-  const { userName, totalSolved, revisionsDueCount, streak, upcomingProblem, heatmapData, difficultyData, topicData, activityFeed } = initialData;
+  const { userName, totalSolved, revisionsDueCount, streak, upcomingProblem, heatmapData, difficultyData, topicData, activityFeed, revisionSummary } = initialData;
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
@@ -104,6 +115,8 @@ export default function DashboardClient({ initialData }: DashboardClientProps) {
       </motion.div>
       
       {/* Top Stats Row */}
+      {revisionSummary && <DashboardRevisionWidget summary={revisionSummary} />}
+
       <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {/* Total Solved */}
         <motion.div 

@@ -91,6 +91,15 @@ export async function POST(req: Request) {
       source: 'LeetCode',
       importedAt: new Date(),
       hints: leetcodeData.hints,
+      revisionStatus: 'new',
+      nextRevisionDate: new Date(),
+      revisionInterval: 0,
+      revisionEaseFactor: 2.5,
+      revisionCount: 0,
+      successfulRevisionCount: 0,
+      failedRevisionCount: 0,
+      consecutiveSuccessCount: 0,
+      confidenceLevel: 0,
     });
 
     await newProblem.save();

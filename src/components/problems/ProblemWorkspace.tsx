@@ -5,7 +5,8 @@ import AddSolutionForm from './AddSolutionForm';
 import NotesEditor from './NotesEditor';
 import SolutionViewer from './SolutionViewer';
 import AIAssistant from './AIAssistant';
-import { formatDistanceToNow } from 'date-fns';
+import ProblemRevisionSection from '@/components/revision/ProblemRevisionSection';
+import RevisionSessionModal from '@/components/revision/RevisionSessionModal';
 import { Panel, Group, Separator } from 'react-resizable-panels';
 
 interface ProblemWorkspaceProps {
@@ -28,6 +29,8 @@ export default function ProblemWorkspace({ problem, initialSolutions, initialNot
   const [shareToast, setShareToast] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [isQuickRevisionOpen, setIsQuickRevisionOpen] = useState(false);
+  const [revisionKey, setRevisionKey] = useState(0);
 
   useEffect(() => {
     setMounted(true);
@@ -72,12 +75,6 @@ export default function ProblemWorkspace({ problem, initialSolutions, initialNot
     } catch (err) {
       console.error('Delete failed', err);
     }
-  };
-
-  const getDifficultyIcon = (confidence: number) => {
-    if (confidence >= 4) return { icon: 'sentiment_very_satisfied', color: 'text-[#4ade80]' };
-    if (confidence === 3) return { icon: 'sentiment_neutral', color: 'text-[#facc15]' };
-    return { icon: 'sentiment_very_dissatisfied', color: 'text-[#f87171]' };
   };
 
   const showRightPanel = !isFullscreen && activeTab !== 'notes' && activeTab !== 'history';
@@ -131,15 +128,23 @@ export default function ProblemWorkspace({ problem, initialSolutions, initialNot
               onClick={() => handleTabChange('history')} 
               className={`px-3 py-1.5 h-[34px] rounded-md text-[12px] flex items-center gap-2 whitespace-nowrap transition-all font-medium border
                 ${activeTab === 'history' 
-                  ? 'bg-accent text-foreground border-border/20 shadow-sm' 
+                  ? 'bg-primary/15 text-primary border-primary/30 shadow-sm' 
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/80 border-transparent'}`}
             >
-              <span className="material-symbols-outlined text-[16px]">history</span> History
+              <span className="material-symbols-outlined text-[16px]">history_edu</span> Revision
             </button>
           </div>
           
           {/* Action Buttons */}
           <div className="flex items-center gap-1 px-1 shrink-0">
+            <button
+              onClick={() => setIsQuickRevisionOpen(true)}
+              className="no-btn-sweep hidden sm:flex items-center gap-1.5 px-3 py-1.5 h-[30px] rounded-md text-[12px] font-bold bg-primary text-primary-foreground hover:opacity-90 transition-opacity shadow-sm mr-1"
+              title="Start Blind Revision for this question"
+            >
+              <span className="material-symbols-outlined text-[15px]">play_arrow</span>
+              Start Revision
+            </button>
             <button onClick={() => setIsAIOpen(!isAIOpen)} className="flex items-center gap-1.5 px-3 py-1.5 h-[30px] rounded-md text-[12px] font-bold bg-linear-to-r from-primary/10 to-primary/5 text-primary hover:bg-primary/20 border border-primary/20 transition-colors shadow-sm mr-1">
               <span className="material-symbols-outlined text-[16px]">psychology</span>
               Ask AI
@@ -160,74 +165,11 @@ export default function ProblemWorkspace({ problem, initialSolutions, initialNot
         ) : activeTab === 'notes' ? (
           <NotesEditor slug={problem.slug} initialNote={initialNote} />
         ) : activeTab === 'history' ? (
-          <div className="h-full bg-background p-6 overflow-y-auto custom-scrollbar flex gap-6">
-            <div className="flex-1">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="font-bold text-[16px] text-foreground flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-[20px]">update</span>
-                  Revision Log
-                </h3>
-                <span className="text-xs text-muted-foreground">{initialRevisions.length} revision{initialRevisions.length !== 1 ? 's' : ''}</span>
-              </div>
-              {initialRevisions.length === 0 ? (
-                <div className="text-center py-16 opacity-50">
-                  <span className="material-symbols-outlined text-[48px] mb-3 block text-muted-foreground">history_toggle_off</span>
-                  <p className="text-sm text-muted-foreground">No revisions recorded yet.</p>
-                  <p className="text-xs text-muted-foreground mt-1">Complete a review session to start tracking.</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {initialRevisions.map((rev: any, index: number) => {
-                    const { icon, color } = getDifficultyIcon(rev.confidenceScore);
-                    return (
-                      <div key={rev._id.toString()} className="bg-card p-4 rounded-xl border border-border flex items-center gap-4 relative group hover:border-border transition-colors">
-                        <div className={`w-10 h-10 rounded-full bg-background flex items-center justify-center shrink-0 border border-border`}>
-                          <span className={`material-symbols-outlined text-[22px] ${color}`}>{icon}</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className={`font-bold text-sm ${color}`}>{rev.confidenceScore}/5</span>
-                            {index === 0 && <span className="px-1.5 py-0.5 rounded text-[9px] uppercase font-bold bg-primary/20 text-primary border border-primary/30 tracking-wider">Latest</span>}
-                          </div>
-                          <div className="flex items-center gap-3 text-[11px] text-muted-foreground mt-1">
-                            <span>{rev.reviewedAt ? formatDistanceToNow(new Date(rev.reviewedAt), { addSuffix: true }) : 'Just now'}</span>
-                            <span>•</span>
-                            <span>Next: {rev.nextRevisionDate ? new Date(rev.nextRevisionDate).toLocaleDateString() : 'TBD'}</span>
-                            <span>•</span>
-                            <span>{rev.interval}d interval</span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            
-            {initialRevisions.length > 0 && (
-              <div className="w-[280px] shrink-0 space-y-4 bg-card p-5 rounded-xl border border-border h-fit">
-                <div className="text-center">
-                  <span className="text-3xl font-bold text-foreground">{initialRevisions.length}</span>
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">Total Reviews</p>
-                </div>
-                <div className="h-px bg-[#3c3c3c]"></div>
-                <div>
-                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Avg Confidence</span>
-                  <p className="text-lg font-bold text-foreground mt-1">
-                    {(initialRevisions.reduce((acc: number, r: any) => acc + (r.confidenceScore || 0), 0) / initialRevisions.length).toFixed(1)} / 5
-                  </p>
-                </div>
-                {initialRevisions[0]?.nextRevisionDate && (
-                  <div>
-                    <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Next Review</span>
-                    <p className="text-sm font-medium text-foreground mt-1">
-                      {new Date(initialRevisions[0].nextRevisionDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <ProblemRevisionSection
+            key={revisionKey}
+            slug={problem.slug}
+            problemTitle={problem.title}
+          />
         ) : activeSolution ? (
           isEditing ? (
             <AddSolutionForm slug={problem.slug} initialSolution={activeSolution} onSuccess={() => { setIsEditing(false); window.location.reload(); }} />
@@ -298,40 +240,8 @@ export default function ProblemWorkspace({ problem, initialSolutions, initialNot
             <div className="flex flex-col items-center justify-center h-full opacity-50 text-center px-4 py-8">
               <span className="material-symbols-outlined text-[36px] mb-3">psychology</span>
               <p className="text-xs">Paste your code and save to attach an explanation.</p>
-              <p className="text-[10px] mt-1 text-muted-foreground/60">Tip: Mark as ⭐ Optimal for your best approach.</p>
+              <p className="text-[10px] mt-1 text-muted-foreground/60">Tip: Mark as Optimal for your best approach.</p>
             </div>
-          ) : activeTab === 'history' ? (
-            <div className="space-y-4">
-              {initialRevisions.length > 0 ? (
-                <>
-                  <div className="text-center">
-                    <span className="text-3xl font-bold text-foreground">{initialRevisions.length}</span>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">Total Reviews</p>
-                  </div>
-                  <div className="h-px bg-outline-variant/10"></div>
-                  <div>
-                    <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Avg Confidence</span>
-                    <p className="text-lg font-bold text-foreground mt-1">
-                      {(initialRevisions.reduce((acc: number, r: any) => acc + (r.confidenceScore || 0), 0) / initialRevisions.length).toFixed(1)} / 5
-                    </p>
-                  </div>
-                  {initialRevisions[0]?.nextRevisionDate && (
-                    <div>
-                      <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Next Review</span>
-                      <p className="text-sm font-medium text-foreground mt-1">
-                        {new Date(initialRevisions[0].nextRevisionDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                      </p>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-full opacity-50 text-center py-8">
-                  <span className="material-symbols-outlined text-[36px] mb-3">history</span>
-                  <p className="text-xs">Start reviewing to build your memory.</p>
-                </div>
-              )}
-            </div>
-
           ) : (
             <p className="italic opacity-40 text-xs">No explanation provided for this solution.</p>
           )}
@@ -376,6 +286,17 @@ export default function ProblemWorkspace({ problem, initialSolutions, initialNot
           Link copied to clipboard!
         </div>
       )}
+
+      <RevisionSessionModal
+        isOpen={isQuickRevisionOpen}
+        onClose={() => setIsQuickRevisionOpen(false)}
+        mode="blind"
+        slug={problem.slug}
+        onCompleted={() => {
+          setRevisionKey((k) => k + 1);
+          setActiveTab('history');
+        }}
+      />
 
       {/* Mobile Floating AI Assistant */}
       <AIAssistant 

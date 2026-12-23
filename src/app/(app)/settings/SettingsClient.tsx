@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import Image from 'next/image';
+import RevisionSettingsPanel from '@/components/revision/RevisionSettingsPanel';
 
 interface PrivacySettings {
   isProfilePublic: boolean;
@@ -259,6 +260,16 @@ export default function SettingsClient({ initialData }: { initialData: SettingsD
         </motion.div>
 
       </motion.div>
+
+      <div className="mt-10 pt-8 border-t border-border/30">
+        <div className="mb-5">
+          <h2 className="text-2xl font-bold font-heading text-foreground">Revision & Reminder Preferences</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Configure your timezone, in-app revision reminders, daily goal, and spaced repetition intervals.
+          </p>
+        </div>
+        <RevisionSettingsPanel />
+      </div>
     </div>
   );
 }

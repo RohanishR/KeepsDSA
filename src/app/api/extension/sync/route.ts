@@ -51,6 +51,15 @@ export async function POST(req: Request) {
         leetcodeUrl: url,
         source: 'LeetCode',
         importedAt: new Date(),
+        revisionStatus: 'new',
+        nextRevisionDate: new Date(),
+        revisionInterval: 0,
+        revisionEaseFactor: 2.5,
+        revisionCount: 0,
+        successfulRevisionCount: 0,
+        failedRevisionCount: 0,
+        consecutiveSuccessCount: 0,
+        confidenceLevel: 0,
       });
     } else {
       // Update fields if it already exists but keep source

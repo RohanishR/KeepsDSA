@@ -77,6 +77,14 @@ export default async function ProblemDetailPage({
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href={`/revision?slug=${encodeURIComponent(problem.slug)}&mode=blind`}
+            className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 bg-primary text-primary-foreground text-[11px] font-bold rounded-md shrink-0"
+            title="Start Revision"
+          >
+            <span className="material-symbols-outlined text-[14px]">play_arrow</span>
+            Revise
+          </Link>
           {problem.source === 'LeetCode' && (
             <span className="flex items-center gap-1 px-2 py-1 bg-blue-500/10 text-blue-400 text-[11px] font-semibold rounded border border-blue-500/20" title={`Imported on ${new Date(problem.importedAt || problem.createdAt).toLocaleDateString()}`}>
               <span className="material-symbols-outlined text-[14px]">extension</span>

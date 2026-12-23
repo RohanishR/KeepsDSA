@@ -154,21 +154,21 @@
     @apply font-subheading;
   }
   
-  /* Global Animated Button Effect */
-  button, .btn-animated {
+  /* Global Animated Button Effect (use .no-btn-sweep to opt out) */
+  button:not(.no-btn-sweep), .btn-animated {
     position: relative;
     z-index: 0;
     overflow: hidden !important;
     transition: all 0.5s ease-in-out;
   }
 
-  button > *, .btn-animated > * {
+  button:not(.no-btn-sweep) > *, .btn-animated > * {
     position: relative;
     z-index: 10;
     transition: color 0.5s ease-in-out, fill 0.5s ease-in-out, stroke 0.5s ease-in-out;
   }
 
-  button::after, .btn-animated::after {
+  button:not(.no-btn-sweep)::after, .btn-animated::after {
     content: "";
     position: absolute;
     left: 0;
@@ -184,44 +184,44 @@
     pointer-events: none;
   }
 
-  button.bg-primary::after,
-  button[class*="from-primary"]::after,
+  button:not(.no-btn-sweep).bg-primary::after,
+  button:not(.no-btn-sweep)[class*="from-primary"]::after,
   .btn-animated.bg-primary::after,
   .btn-animated[class*="from-primary"]::after {
     background-color: var(--secondary);
   }
 
-  button:not(:disabled):hover,
+  button:not(.no-btn-sweep):not(:disabled):hover,
   .btn-animated:not(:disabled):hover {
     box-shadow: 0px 4px 25px rgba(0, 0, 255, 0.25) !important;
     color: var(--primary-foreground) !important;
     border-color: transparent !important;
   }
 
-  button:not(:disabled):hover *,
+  button:not(.no-btn-sweep):not(:disabled):hover *,
   .btn-animated:not(:disabled):hover * {
     color: var(--primary-foreground) !important;
   }
 
-  button:not(:disabled):hover svg,
+  button:not(.no-btn-sweep):not(:disabled):hover svg,
   .btn-animated:not(:disabled):hover svg,
-  button:not(:disabled):hover svg path,
+  button:not(.no-btn-sweep):not(:disabled):hover svg path,
   .btn-animated:not(:disabled):hover svg path {
     fill: var(--primary-foreground);
     stroke: var(--primary-foreground);
   }
 
-  button.bg-primary:not(:disabled):hover *,
-  button[class*="from-primary"]:not(:disabled):hover *,
+  button:not(.no-btn-sweep).bg-primary:not(:disabled):hover *,
+  button:not(.no-btn-sweep)[class*="from-primary"]:not(:disabled):hover *,
   .btn-animated.bg-primary:not(:disabled):hover *,
   .btn-animated[class*="from-primary"]:not(:disabled):hover * {
     color: var(--secondary-foreground) !important;
   }
 
-  button.bg-primary:not(:disabled):hover svg,
-  button[class*="from-primary"]:not(:disabled):hover svg,
-  button.bg-primary:not(:disabled):hover svg path,
-  button[class*="from-primary"]:not(:disabled):hover svg path,
+  button:not(.no-btn-sweep).bg-primary:not(:disabled):hover svg,
+  button:not(.no-btn-sweep)[class*="from-primary"]:not(:disabled):hover svg,
+  button:not(.no-btn-sweep).bg-primary:not(:disabled):hover svg path,
+  button:not(.no-btn-sweep)[class*="from-primary"]:not(:disabled):hover svg path,
   .btn-animated.bg-primary:not(:disabled):hover svg,
   .btn-animated[class*="from-primary"]:not(:disabled):hover svg,
   .btn-animated.bg-primary:not(:disabled):hover svg path,
@@ -230,7 +230,7 @@
     stroke: var(--secondary-foreground);
   }
 
-  button:not(:disabled):hover::after,
+  button:not(.no-btn-sweep):not(:disabled):hover::after,
   .btn-animated:not(:disabled):hover::after {
     visibility: visible;
     transform: scale(100) translateX(2px);

@@ -13,6 +13,24 @@ export interface IUser extends Document {
     showSolutions: boolean;
     showNotes: boolean;
   };
+  revisionSettings?: {
+    timezone: string;
+    remindersEnabled: boolean;
+    showOverdueBanner: boolean;
+    maxDailyReminders: number;
+    dailyGoal: number;
+    defaultTimedMinutes: number;
+    scheduleConfig: {
+      againDays: number;
+      hardDays: number;
+      goodDays: number;
+      easyDays: number;
+      progressionDays: number[];
+      easyMultiplier: number;
+      hardMultiplier: number;
+      maxIntervalDays: number;
+    };
+  };
   emailVerified?: Date | null;
   accounts?: any[];
   sessions?: any[];
@@ -34,6 +52,24 @@ const UserSchema = new Schema<IUser>(
       showStats: { type: Boolean, default: true },
       showSolutions: { type: Boolean, default: true },
       showNotes: { type: Boolean, default: true },
+    },
+    revisionSettings: {
+      timezone: { type: String, default: 'UTC' },
+      remindersEnabled: { type: Boolean, default: true },
+      showOverdueBanner: { type: Boolean, default: true },
+      maxDailyReminders: { type: Number, default: 2, min: 0, max: 10 },
+      dailyGoal: { type: Number, default: 5, min: 1, max: 50 },
+      defaultTimedMinutes: { type: Number, default: 25, min: 5, max: 120 },
+      scheduleConfig: {
+        againDays: { type: Number, default: 1, min: 1, max: 30 },
+        hardDays: { type: Number, default: 3, min: 1, max: 60 },
+        goodDays: { type: Number, default: 7, min: 1, max: 120 },
+        easyDays: { type: Number, default: 14, min: 1, max: 180 },
+        progressionDays: { type: [Number], default: [7, 14, 30, 60] },
+        easyMultiplier: { type: Number, default: 1.5, min: 1.1, max: 4 },
+        hardMultiplier: { type: Number, default: 1.2, min: 1, max: 3 },
+        maxIntervalDays: { type: Number, default: 180, min: 14, max: 730 },
+      },
     },
     emailVerified: { type: Date, default: null },
     accounts: [{ type: Schema.Types.Mixed }],

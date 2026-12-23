@@ -108,12 +108,14 @@ export async function DELETE(
       return NextResponse.json({ error: 'Problem not found' }, { status: 404 });
     }
 
-    // Delete associated notes, solutions, and revisions
+    // Delete associated notes, solutions, revisions, and revision history attempts
     const { Solution } = await import('@/models/Solution');
     const { Revision } = await import('@/models/Revision');
+    const { RevisionAttempt } = await import('@/models/RevisionAttempt');
     
-    await Solution.deleteMany({ problemId: problem._id });
-    await Revision.deleteMany({ problemId: problem._id });
+    await Solution.deleteMany({ problemId: problem._id, userId: session.user.id });
+    await Revision.deleteMany({ problemId: problem._id, userId: session.user.id });
+    await RevisionAttempt.deleteMany({ problemId: problem._id, userId: session.user.id });
     
     return NextResponse.json({ success: true, message: 'Problem deleted' });
   } catch (error) {

@@ -17,6 +17,15 @@ export async function createProblem(data: Partial<IProblem>) {
     const newProblem = await Problem.create({
       ...data,
       userId: session.user.id,
+      revisionStatus: 'new',
+      nextRevisionDate: new Date(),
+      revisionInterval: 0,
+      revisionEaseFactor: 2.5,
+      revisionCount: 0,
+      successfulRevisionCount: 0,
+      failedRevisionCount: 0,
+      consecutiveSuccessCount: 0,
+      confidenceLevel: 0,
     });
     
     revalidatePath('/dashboard');

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { auth } from '@/auth';
 import dbConnect from '@/lib/dbConnect';
 import { Problem } from '@/models/Problem';
@@ -76,8 +77,9 @@ export async function GET(req: Request) {
     const problemIds = problems.map(p => p._id);
     
     // Aggregations for metadata
+    const userObjId = new mongoose.Types.ObjectId(session.user.id);
     const solutionCounts = await Solution.aggregate([
-      { $match: { problemId: { $in: problemIds }, userId: session.user.id } },
+      { $match: { problemId: { $in: problemIds }, userId: userObjId } },
       { $group: { _id: '$problemId', count: { $sum: 1 } } }
     ]);
     

@@ -5,6 +5,7 @@ import dbConnect from '@/lib/dbConnect';
 import { Problem } from '@/models/Problem';
 import { Solution } from '@/models/Solution';
 import { Revision } from '@/models/Revision';
+import { getRevisionOverview } from '@/lib/revision-service';
 import DashboardClient from './DashboardClient';
 
 export default async function Dashboard() {
@@ -20,22 +21,9 @@ export default async function Dashboard() {
   // 1. Find all unique problem IDs the user has solutions for
   const distinctSolvedProblems = await Solution.distinct('problemId', { userId });
 
-  // 2. Revisions Due & Upcoming
-  const problems = await Problem.find({ userId }).lean();
-  const revisions = await Revision.find({ userId }).lean();
-  
-  const revisionMap = new Map();
-  for (const rev of revisions) {
-    revisionMap.set(rev.problemId.toString(), rev);
-  }
-
-  let revisionsDueCount = 0;
-  for (const p of problems) {
-    const rev = revisionMap.get(p._id.toString());
-    if (!rev || !rev.nextRevisionDate || new Date(rev.nextRevisionDate) <= now) {
-      revisionsDueCount++;
-    }
-  }
+  // 2. Revisions Summary (timezone-aware via unified revision service)
+  const revisionOverview = await getRevisionOverview(userId);
+  const revisionsDueCount = revisionOverview.summary.actionableTodayCount;
 
   const upcomingRevisionDoc = await Revision.findOne({ 
     userId, 
@@ -147,7 +135,8 @@ export default async function Dashboard() {
     heatmapData,
     difficultyData,
     topicData,
-    activityFeed
+    activityFeed,
+    revisionSummary: revisionOverview.summary,
   };
 
   return <DashboardClient initialData={JSON.parse(JSON.stringify(initialData))} />;

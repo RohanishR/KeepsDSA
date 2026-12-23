@@ -91,6 +91,15 @@ export async function POST(req: NextRequest) {
     const problem = await Problem.create({
       ...validatedData,
       userId: session.user.id,
+      revisionStatus: 'new',
+      nextRevisionDate: new Date(),
+      revisionInterval: 0,
+      revisionEaseFactor: 2.5,
+      revisionCount: 0,
+      successfulRevisionCount: 0,
+      failedRevisionCount: 0,
+      consecutiveSuccessCount: 0,
+      confidenceLevel: 0,
     });
 
     return NextResponse.json({ problem }, { status: 201 });
